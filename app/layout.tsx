@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Lexend } from "next/font/google";
+import { DashboardLayout } from "@/app/_components/DashboardLayout";
 import "./globals.css";
 
 const lexendSans = Lexend({
@@ -27,8 +28,8 @@ export default function RootLayout({
       lang="en"
       className={`${lexendSans.variable} ${lexendMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col" suppressHydrationWarning>
-        {children}
+      <body className="min-h-full" suppressHydrationWarning>
+        <DashboardLayout>{children}</DashboardLayout>
       </body>
     </html>
   );
