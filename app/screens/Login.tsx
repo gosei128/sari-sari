@@ -23,6 +23,20 @@ export default function Login() {
   const router = useRouter();
   const supabase = createClient();
 
+  const handleGoogleLogin = async () => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback`,
+      },
+    });
+    if (error) {
+      setError(error.message);
+      return;
+    }
+    router.push("/inventory");
+  };
+
   const handleLogin = async () => {
     setIsLoading(true);
     const { error } = await supabase.auth.signInWithPassword({
@@ -90,7 +104,11 @@ export default function Login() {
         >
           {isLoading ? "Loggin in..." : "Login"}
         </Button>
-        <Button variant="outline" className="w-full">
+        <Button
+          onClick={handleGoogleLogin}
+          variant="outline"
+          className="w-full"
+        >
           Login with Google
         </Button>
       </CardFooter>
