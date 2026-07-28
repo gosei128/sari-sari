@@ -10,11 +10,9 @@ export default async function Inventory() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { data: product, error } = await supabase.from("product").select("*");
-  console.log(product);
-  if (error) {
-    console.log(error);
-  }
+  const { data: product } = await supabase.from("product").select("*");
+  const { data: store } = await supabase.from("stores").select().single();
+
   return (
     <main>
       <Header title={"Inventory"} />
@@ -26,7 +24,7 @@ export default async function Inventory() {
             <h1 className="font-bold text-lg">Products</h1>
             <FilterButton />
           </div>
-          <InventoryTable data={product} />
+          <InventoryTable products={product} store={store} />
         </div>
       </div>
     </main>
