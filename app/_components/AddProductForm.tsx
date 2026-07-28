@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import BarcodeScanner from "./BarcodeScanner";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,18 +20,61 @@ export default function AddProduct({ storeId }: { storeId: string }) {
   const [sellingPrice, setSellingPrice] = useState("");
   const [costPrice, setCostPrice] = useState("");
   const [message, setMessage] = useState("");
+  const [existingProductId, setExistingProductId] = useState<string | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (!barcode) {
+      if (existingProductId !== null) {
+        setExistingProductId(null);
+      }
+      return;
+    }
+
+    const timeout = setTimeout(async () => {
+      const res = await fetch(
+        `/api/products/lookup?barcode=${barcode}&store_id=${storeId}`,
+      );
+      const result = await res.json();
+
+      if (result.product) {
+        setProductName(result.product.product_name);
+        setSellingPrice(String(result.product.selling_price));
+        setCostPrice(String(result.product.cost_price ?? ""));
+        setExistingProductId(result.product.id);
+        setMessage("Existing product found — editing below will update it");
+      } else {
+        setExistingProductId(null);
+        setMessage("");
+      }
+    }, 400);
+
+    return () => clearTimeout(timeout);
+  }, [barcode, storeId]);
 
   const handleSubmit = async () => {
+    const isUpdate = existingProductId !== null;
     const res = await fetch("/api/products", {
-      method: "POST",
+      method: isUpdate ? "PUT" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        store_id: storeId,
-        product_name: productName,
-        selling_price: parseFloat(sellingPrice),
-        cost_price: costPrice ? parseFloat(costPrice) : null,
-        barcode: barcode || null,
-      }),
+      body: JSON.stringify(
+        isUpdate
+          ? {
+              id: existingProductId,
+              product_name: productName,
+              selling_price: parseFloat(sellingPrice),
+              cost_price: costPrice ? parseFloat(costPrice) : null,
+              barcode: barcode || null,
+            }
+          : {
+              store_id: storeId,
+              product_name: productName,
+              selling_price: parseFloat(sellingPrice),
+              cost_price: costPrice ? parseFloat(costPrice) : null,
+              barcode: barcode || null,
+            },
+      ),
     });
 
     const result = await res.json();
@@ -40,11 +83,12 @@ export default function AddProduct({ storeId }: { storeId: string }) {
       return;
     }
 
-    setMessage("Product added!");
+    setMessage(isUpdate ? "Product updated!" : "Product added!");
     setBarcode("");
     setProductName("");
     setSellingPrice("");
     setCostPrice("");
+    setExistingProductId(null);
   };
 
   return (

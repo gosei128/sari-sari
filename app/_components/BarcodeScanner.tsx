@@ -1,7 +1,7 @@
 "use client";
 
 import { Html5Qrcode } from "html5-qrcode";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export default function BarcodeScanner({
   onScan,
@@ -11,32 +11,86 @@ export default function BarcodeScanner({
   onClose: () => void;
 }) {
   const scannerRef = useRef<Html5Qrcode | null>(null);
+  const isRunningRef = useRef(false);
+  const onScanRef = useRef(onScan);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const scanner = new Html5Qrcode("barcode-reader");
+    onScanRef.current = onScan;
+  });
+
+  useEffect(() => {
+    const scanner = new Html5Qrcode("barcode-reader", {
+      useBarCodeDetectorIfSupported: true,
+      verbose: false,
+    });
     scannerRef.current = scanner;
 
-    scanner
-      .start(
-        { facingMode: "environment" }, // rear camera
-        { fps: 10, qrbox: { width: 250, height: 150 } },
-        (decodedText) => {
-          onScan(decodedText);
-          scanner.stop();
-        },
-        () => {
-          // ignore per-frame scan failures, this fires constantly while searching
-        },
-      )
-      .catch((err) => console.error("Scanner start failed:", err));
+    Html5Qrcode.getCameras()
+      .then((devices) => {
+        if (devices.length === 0) {
+          setError("No camera found");
+          setLoading(false);
+          return;
+        }
+
+        const idx = devices.findIndex(
+          (d) =>
+            d.label?.toLowerCase().includes("back") ||
+            d.label?.toLowerCase().includes("rear") ||
+            d.label?.toLowerCase().includes("environment"),
+        );
+        const cameraId = idx >= 0 ? devices[idx].id : devices[0].id;
+
+        scanner
+          .start(
+            cameraId,
+            {
+              fps: 20,
+              qrbox: { width: 300, height: 150 },
+              disableFlip: true,
+            },
+            (decodedText) => {
+              onScanRef.current(decodedText);
+              stopScanner();
+            },
+            () => {},
+          )
+          .then(() => {
+            isRunningRef.current = true;
+            setLoading(false);
+          })
+          .catch(() => {
+            setError("Failed to start camera");
+            setLoading(false);
+          });
+      })
+      .catch(() => {
+        setError("Camera access denied or unavailable");
+        setLoading(false);
+      });
+
+    function stopScanner() {
+      if (isRunningRef.current && scannerRef.current) {
+        scannerRef.current
+          .stop()
+          .then(() => {
+            isRunningRef.current = false;
+          })
+          .catch(() => {});
+      }
+    }
 
     return () => {
-      scanner.stop().catch(() => {});
+      stopScanner();
     };
-  }, [onScan]);
+  }, []);
 
   return (
     <div>
+      {loading && <p>Initializing camera...</p>}
+      {error && <p className="text-red-500">{error}</p>}
       <div id="barcode-reader" style={{ width: "100%" }} />
       <button onClick={onClose}>Cancel</button>
     </div>

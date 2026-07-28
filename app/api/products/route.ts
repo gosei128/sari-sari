@@ -36,3 +36,38 @@ export async function POST(request: Request) {
     );
   }
 }
+export async function PUT(request: Request) {
+  try {
+    const body = await request.json();
+    const { id, product_name, selling_price, cost_price, barcode } = body;
+
+    if (!id) {
+      return NextResponse.json(
+        { success: false, error: "Missing product id" },
+        { status: 400 },
+      );
+    }
+
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from("product")
+      .update({ product_name, selling_price, cost_price, barcode })
+      .eq("id", id)
+      .select()
+      .single();
+
+    if (error) {
+      return NextResponse.json(
+        { success: false, error: error.message },
+        { status: 500 },
+      );
+    }
+
+    return NextResponse.json({ success: true, product: data });
+  } catch (e) {
+    return NextResponse.json(
+      { success: false, error: "Invalid request" },
+      { status: 400 },
+    );
+  }
+}
